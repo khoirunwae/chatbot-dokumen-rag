@@ -137,15 +137,12 @@ if process_btn:
                         model="models/gemini-embedding-001",
                         google_api_key=api_key
                     )
-                   embeddings = GoogleGenerativeAIEmbeddings(
-                        model="models/gemini-embedding-001",
-                        google_api_key=api_key
-                    )
-                    
+
                     # Proses bertahap maksimal 80 chunk per menit agar aman dari limit 429
                     batch_size = 80
                     vector_store = None
                     progress_bar = st.sidebar.progress(0)
+                    status_text = st.sidebar.empty()
                     total_batches = (len(chunks) + batch_size - 1) // batch_size
 
                     for i in range(0, len(chunks), batch_size):
@@ -160,11 +157,17 @@ if process_btn:
 
                         # Jeda hanya jika masih ada sisa batch berikutnya
                         if i + batch_size < len(chunks):
-                            st.sidebar.info(f"Jeda 65 detik (reset kuota gratis) untuk bagian {current_batch + 1}/{total_batches}...")
+                            status_text.info(f"Jeda 65 detik (reset kuota gratis) untuk bagian {current_batch + 1}/{total_batches}...")
                             time.sleep(65)
 
                     progress_bar.empty()
+                    status_text.empty()
                     st.session_state.vector_store = vector_store
+                    st.session_state.chat_history = []
+                    elapsed = time.time() - start_time
+                    st.sidebar.success(
+                        f"Selesai dalam {elapsed:.1f} detik! ({len(chunks)} bagian teks dari {len(uploaded_files)} file)"
+                    )
             except Exception as e:
                 st.sidebar.error(f"Terjadi kesalahan: {e}")
 
