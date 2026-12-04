@@ -70,8 +70,8 @@ def process_uploaded_files(uploaded_files):
                 os.remove(tmp_file_path)
 
     text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
+        chunk_size=2000,
+        chunk_overlap=250,
         separators=["\n\n", "\n", ". ", " ", ""]
     )
     chunks = text_splitter.split_documents(all_documents)
@@ -137,12 +137,34 @@ if process_btn:
                         model="models/gemini-embedding-001",
                         google_api_key=api_key
                     )
-                    st.session_state.vector_store = FAISS.from_documents(chunks, embeddings)
-                    st.session_state.chat_history = []
-                    elapsed = time.time() - start_time
-                    st.sidebar.success(
-                        f"Selesai dalam {elapsed:.1f} detik! ({len(chunks)} bagian teks dari {len(uploaded_files)} file)"
+                   embeddings = GoogleGenerativeAIEmbeddings(
+                        model="models/gemini-embedding-001",
+                        google_api_key=api_key
                     )
+                    
+                    # Proses bertahap maksimal 80 chunk per menit agar aman dari limit 429
+                    batch_size = 80
+                    vector_store = None
+                    progress_bar = st.sidebar.progress(0)
+                    total_batches = (len(chunks) + batch_size - 1) // batch_size
+
+                    for i in range(0, len(chunks), batch_size):
+                        batch = chunks[i:i + batch_size]
+                        if vector_store is None:
+                            vector_store = FAISS.from_documents(batch, embeddings)
+                        else:
+                            vector_store.add_documents(batch)
+
+                        current_batch = (i // batch_size) + 1
+                        progress_bar.progress(current_batch / total_batches)
+
+                        # Jeda hanya jika masih ada sisa batch berikutnya
+                        if i + batch_size < len(chunks):
+                            st.sidebar.info(f"Jeda 65 detik (reset kuota gratis) untuk bagian {current_batch + 1}/{total_batches}...")
+                            time.sleep(65)
+
+                    progress_bar.empty()
+                    st.session_state.vector_store = vector_store
             except Exception as e:
                 st.sidebar.error(f"Terjadi kesalahan: {e}")
 
