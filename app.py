@@ -134,7 +134,7 @@ if process_btn:
                     st.sidebar.error("Teks tidak terbaca. Pastikan PDF bukan hasil scan gambar murni.")
                 else:
                     embeddings = GoogleGenerativeAIEmbeddings(
-                        model="models/text-embedding-004",
+                        model="models/gemini-embedding-001",
                         google_api_key=api_key
                     )
                     st.session_state.vector_store = FAISS.from_documents(chunks, embeddings)
